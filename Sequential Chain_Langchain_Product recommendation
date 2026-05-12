@@ -1,0 +1,41 @@
+import os
+from dotenv import load_dotenv
+load_dotenv()
+
+
+from langchain_openai import ChatOpenAI
+from langchain_core.prompts import PromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableParallel
+
+llm=ChatOpenAI(model='gpt-5-nano')
+
+first_prompt=PromptTemplate.from_template(
+    'identify the top 3 brands of {product}. List them down as a numbered list')
+first_chain=first_prompt | llm | StrOutputParser()
+
+second_prompt=PromptTemplate.from_template(
+    'provide a comparison of the three brands which are {three_brands}')
+second_chain=second_prompt | llm | StrOutputParser()
+
+third_prompt=PromptTemplate.from_template(
+    'give a recommended product based on a $200 budget')
+third_chain=third_prompt | llm | StrOutputParser()
+
+combined_chain=(
+    RunnableParallel(three_brands=first_chain) |
+    RunnableParallel(
+        three_brands=lambda x:x["three_brands"],
+        comparison=second_chain) |
+    RunnableParallel(
+        final_brands=lambda x:x["three_brands"],
+        comparison=lambda x:x["comparison"],
+        recommendation=third_chain)
+)
+
+result=combined_chain.invoke({'product':'laptop'})
+result
+
+print(f'The top three brands are {result["final_brands"]}')
+print(f'Here is a comparison {result["comparison"]}')
+print(f'Here is our recommendation {result["recommendation"]}')
